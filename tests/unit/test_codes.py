@@ -141,6 +141,43 @@ def test_valid_single_codes_match_multi_codes(singlecode_cls, multicode_cls, val
 
 
 @pytest.mark.parametrize(
+    "cls,dotted,dotless",
+    [
+        (ICD10Code, "A01.2", "A012"),
+        (ICD10Code, "A01.X", "A01X"),
+        (ICD10Code, "A01.23", "A0123"),
+        (ICD10Code, "A01.X3", "A01X3"),
+        (OPCS4Code, "B23.4", "B234"),
+    ],
+)
+def test_dotted_codes_are_normalized_to_storage_format(cls, dotted, dotless):
+    dotted_code = cls(dotted)
+
+    assert dotted_code.value == dotless
+    assert dotted_code._to_primitive_type() == dotless
+    assert dotted_code == cls(dotless)
+
+
+@pytest.mark.parametrize(
+    "cls,value",
+    [
+        (ICD10Code, "A0.12"),
+        (ICD10Code, "A01."),
+        (ICD10Code, "A01..2"),
+        (ICD10Code, "A01.234"),
+        (ICD10Code, "A01.2.3"),
+        (OPCS4Code, "B2.34"),
+        (OPCS4Code, "B23."),
+        (OPCS4Code, "B23.45"),
+        (OPCS4Code, "B23..4"),
+    ],
+)
+def test_invalid_dot_placement_is_rejected(cls, value):
+    with pytest.raises(ValueError):
+        cls(value)
+
+
+@pytest.mark.parametrize(
     "cls,value",
     [
         (ICD10MultiCodeString, "A"),

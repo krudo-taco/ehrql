@@ -1654,13 +1654,14 @@ class MultiCodeStringFunctions:
         if isinstance(value, code_type):
             # The passed code is of the expected type, so can convert to a string
             return value._to_primitive_type()
-        elif isinstance(value, str) and self._type.is_valid(value):
-            # A string that matches the regex for this type
-            return value
-        else:
-            raise TypeError(
-                f"Expecting a {code_type}, or a string prefix of a {code_type}"
-            )
+        elif isinstance(value, str):
+            try:
+                return code_type(value)._to_primitive_type()
+            except ValueError:
+                if self._type.is_valid(value):
+                    # A string that matches the prefix regex for this type
+                    return value
+        raise TypeError(f"Expecting a {code_type}, or a string prefix of a {code_type}")
 
     def __eq__(self, other):
         """

@@ -17,8 +17,13 @@ class BaseCode:
     value: str
 
     def __post_init__(self):
+        object.__setattr__(self, "value", self._normalize(self.value))
         if not self.regex.fullmatch(self.value):
             raise ValueError(f"Invalid {self.__class__.__name__}: {self.value}")
+
+    @classmethod
+    def _normalize(cls, value):
+        return value
 
     @classmethod
     def _primitive_type(cls):
@@ -28,6 +33,14 @@ class BaseCode:
     # despite not being explicitly told about them beforehand
     def _to_primitive_type(self):
         return self.value
+
+
+class _DottedCode(BaseCode):
+    @classmethod
+    def _normalize(cls, value):
+        if len(value) > 4 and value[3] == "." and value.count(".") == 1:
+            return value[:3] + value[4:]
+        return value
 
 
 # A base class for fields that are concatenated lists of clinical codes. This occurs
@@ -92,7 +105,7 @@ class CTV3Code(BaseCode):
     )
 
 
-class ICD10Code(BaseCode):
+class ICD10Code(_DottedCode):
     "ICD-10"
 
     # ICD-10 codes consist of a letter followed by 2 or 3 numbers
@@ -111,7 +124,7 @@ class ICD10Code(BaseCode):
     )
 
 
-class OPCS4Code(BaseCode):
+class OPCS4Code(_DottedCode):
     "OPCS-4"
 
     # The documented structure requires three digits, and a dot between the 2nd and 3rd

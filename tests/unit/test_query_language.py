@@ -8,6 +8,7 @@ import ehrql.query_model.nodes as qm
 from ehrql.codes import (
     ICD10Code,
     ICD10MultiCodeString,
+    OPCS4Code,
     OPCS4MultiCodeString,
     SNOMEDCTCode,
 )
@@ -1342,3 +1343,47 @@ def test_multi_code_string_treats_strings_and_codes_as_equivalent():
         t.c.contains_any_of([ICD10Code("I000"), ICD10Code("I001")])._qm_node
         == t.c.contains_any_of(["I000", "I001"])._qm_node
     )
+
+
+@table
+class DottedICD10Events(EventFrame):
+    codes = Series(ICD10MultiCodeString)
+
+
+@table
+class DottedOPCS4Events(EventFrame):
+    codes = Series(OPCS4MultiCodeString)
+
+
+@pytest.mark.parametrize(
+    "series,code_cls,dotted,dotless",
+    [
+        (DottedICD10Events.codes, ICD10Code, "I00.1", "I001"),
+        (DottedOPCS4Events.codes, OPCS4Code, "B23.4", "B234"),
+    ],
+)
+def test_multi_code_string_normalizes_dotted_complete_codes(
+    series, code_cls, dotted, dotless
+):
+    assert series.contains(dotted)._qm_node == series.contains(dotless)._qm_node
+    assert (
+        series.contains_any_of([dotted])._qm_node
+        == series.contains_any_of([dotless])._qm_node
+        == series.contains_any_of([code_cls(dotted)])._qm_node
+    )
+
+
+@pytest.mark.parametrize(
+    "series,value",
+    [
+        (DottedICD10Events.codes, "I0.01"),
+        (DottedICD10Events.codes, "I00."),
+        (DottedICD10Events.codes, "I00..1"),
+        (DottedOPCS4Events.codes, "B2.34"),
+        (DottedOPCS4Events.codes, "B23."),
+        (DottedOPCS4Events.codes, "B23..4"),
+    ],
+)
+def test_multi_code_string_rejects_invalid_dotted_values(series, value):
+    with pytest.raises(TypeError):
+        series.contains(value)
